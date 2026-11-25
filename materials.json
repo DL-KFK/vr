@@ -1,0 +1,7 @@
+[
+  {"n":1,"title":"Національний музей природознавства (Смітсонівський інститут) — віртуальний тур","url":"https://naturalhistory.si.edu/visit/virtual-tour","subject":"Біологія","type":"тур","desc":"Панорамна прогулянка залами музею: динозаври, ссавці, океан, мінерали. Англійською.","howto":"","checked":"","status":"","set":"","by":""},
+  {"n":2,"title":"Києво-Печерська лавра — 3D-тур","url":"https://lavra.ua/welcome_lavra/3d-tur/","subject":"Історія","type":"тур","desc":"Віртуальна прогулянка територією та храмами лаври.","howto":"","checked":"","status":"","set":"","by":""},
+  {"n":3,"title":"Google Arts & Culture — відео 360°","url":"https://artsandculture.google.com/project/360-videos","subject":"Мистецтво","type":"відео 360","desc":"Добірка 360-відео з музеїв, театрів і пам'яток світу.","howto":"","checked":"","status":"","set":"","by":""},
+  {"n":4,"title":"YouTube — канал 360° Video","url":"https://www.youtube.com/360","subject":"Різне","type":"відео 360","desc":"Офіційна підбірка YouTube із 360-відео. Зручно, щоб шукати нові відео для уроків.","howto":"","checked":"","status":"","set":"","by":""},
+  {"n":5,"title":"Sketchfab — 3D-моделі з переглядом у VR","url":"https://sketchfab.com/","subject":"Різне","type":"3D-модель","desc":"Бібліотека 3D-моделей: анатомія, техніка, архітектура, археологія. Більшість моделей можна відкрити у VR.","howto":"","checked":"","status":"","set":"","by":""}
+]

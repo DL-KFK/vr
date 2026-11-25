@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VR-лабораторія</title>
+<meta name="theme-color" content="#0e1320">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235b8cff'/%3E%3Cpath d='M10 24h44v18a6 6 0 0 1-6 6H40l-5-7h-6l-5 7h-8a6 6 0 0 1-6-6z' fill='%23fff'/%3E%3C/svg%3E">
+<script>
+/* ===== Налаштування =====
+   SHEET_CSV — посилання на Google-таблицю, опубліковану як CSV
+   (Файл → Поділитися → Опублікувати в інтернеті → CSV). Порожньо — береться materials.json поруч. */
+const SHEET_CSV = '';
+</script>
+<style>
+:root{
+  --bg:#0e1320; --panel:#171f31; --panel2:#1f2940; --line:#2b3754;
+  --text:#eef2fb; --muted:#9aa7c4; --accent:#5b8cff; --accent-t:#fff;
+  --ok:#3ccf8e; --part:#f5b942; --bad:#ff6b6b; --new:#8f9bb8;
+  --r:18px;
+}
+*{box-sizing:border-box}
+html{font-size:20px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4;-webkit-tap-highlight-color:transparent}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1400px;margin:0 auto;padding:20px 24px 60px}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+.logo{display:flex;align-items:center;gap:12px;margin-right:auto}
+.logo svg{width:48px;height:48px;flex:none}
+.logo h1{font-size:1.5rem;margin:0;letter-spacing:.2px}
+.logo small{display:block;color:var(--muted);font-size:.75rem;font-weight:400}
+.btn{min-height:56px;padding:0 22px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-weight:600;display:inline-flex;align-items:center;gap:10px}
+.btn:hover,.btn:focus-visible{background:var(--panel2);outline:none;border-color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-t)}
+.btn.primary:hover{filter:brightness(1.1)}
+.btn.on{background:#3a2f12;border-color:var(--part);color:#ffd98a}
+.search{flex:1 1 260px;max-width:420px;min-height:56px;border-radius:14px;border:1px solid var(--line);background:var(--panel);padding:0 18px}
+.search:focus{outline:none;border-color:var(--accent)}
+.row{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;scrollbar-width:thin}
+.row-label{color:var(--muted);font-size:.75rem;text-transform:uppercase;letter-spacing:1px;margin:10px 2px 4px}
+.chip{flex:none;min-height:52px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:600;white-space:nowrap}
+.chip:hover,.chip:focus-visible{border-color:var(--accent);outline:none}
+.chip.sel{background:var(--accent);border-color:var(--accent);color:#fff}
+.chip.set{border-color:#6a5acd}
+.chip.set.sel{background:#6a5acd;border-color:#6a5acd}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px;margin-top:14px}
+.card{position:relative;text-align:left;padding:0;border-radius:var(--r);border:2px solid transparent;background:var(--panel);overflow:hidden;display:flex;flex-direction:column;min-height:280px;transition:transform .12s,border-color .12s}
+.card:hover,.card:focus-visible{border-color:var(--accent);transform:translateY(-3px);outline:none}
+.thumb{height:150px;background:#223 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:3.2rem}
+.num{position:absolute;top:10px;left:10px;min-width:54px;height:54px;padding:0 10px;border-radius:14px;background:rgba(10,14,24,.82);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1.35rem}
+.dot{position:absolute;top:14px;right:12px;padding:4px 12px;border-radius:999px;font-size:.7rem;font-weight:700;background:rgba(10,14,24,.82)}
+.body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px;flex:1}
+.title{font-weight:700;font-size:1.02rem;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.meta{color:var(--muted);font-size:.8rem;margin-top:auto}
+.s-ok{color:var(--ok)} .s-part{color:var(--part)} .s-bad{color:var(--bad)} .s-new{color:var(--new)}
+.empty{padding:60px 20px;text-align:center;color:var(--muted)}
+.empty .btn{margin-top:18px}
+.recent .card{min-height:0}
+/* overlay */
+.ov{position:fixed;inset:0;background:rgba(5,8,14,.78);display:none;align-items:center;justify-content:center;padding:24px;z-index:10}
+.ov.open{display:flex}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:24px;max-width:880px;width:100%;max-height:92vh;overflow:auto}
+.sheet .thumb{height:220px;font-size:4.5rem}
+.sheet .in{padding:22px 28px 28px}
+.sheet h2{margin:0 0 8px;font-size:1.45rem}
+.sheet p{margin:8px 0;color:#d5dcec}
+.how{margin:16px 0;padding:16px 18px;border-radius:14px;background:var(--panel2);border-left:5px solid var(--accent)}
+.how b{display:block;margin-bottom:4px}
+.actions{display:flex;gap:14px;flex-wrap:wrap;margin-top:20px}
+.actions .btn{min-height:68px;font-size:1.1rem;padding:0 30px}
+.domain{color:var(--muted);font-size:.8rem;word-break:break-all}
+.pad{display:grid;grid-template-columns:repeat(3,96px);gap:14px;justify-content:center;margin-top:18px}
+.pad button{height:84px;border-radius:16px;border:1px solid var(--line);background:var(--panel2);font-size:1.8rem;font-weight:700}
+.pad button:hover{border-color:var(--accent)}
+.padshow{height:84px;border-radius:16px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:2.4rem;font-weight:800;letter-spacing:4px}
+.padmsg{min-height:1.4em;text-align:center;color:var(--muted);margin-top:8px}
+.foot{margin-top:40px;color:var(--muted);font-size:.75rem;display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between}
+.foot a{color:var(--muted)}
+.banner{margin:6px 0 10px;padding:12px 16px;border-radius:12px;background:#3a2f12;color:#ffd98a;font-size:.85rem}
+@media (max-width:600px){html{font-size:17px}.wrap{padding:14px 16px 40px}.grid{grid-template-columns:1fr}.pad{grid-template-columns:repeat(3,1fr)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" rx="14" fill="#5b8cff"/><path d="M10 24h44v18a6 6 0 0 1-6 6H40l-5-7h-6l-5 7h-8a6 6 0 0 1-6-6z" fill="#fff"/><circle cx="22" cy="35" r="5" fill="#5b8cff"/><circle cx="42" cy="35" r="5" fill="#5b8cff"/></svg>
+      <div><h1>VR-лабораторія</h1><small id="count">Завантаження…</small></div>
+    </div>
+    <input class="search" id="q" type="search" placeholder="Пошук…" autocomplete="off">
+    <button class="btn primary" id="numBtn">🔢 За номером</button>
+    <button class="btn" id="checkBtn" title="Показати також неперевірені й несправні матеріали">🛠 Перевірка</button>
+  </header>
+
+  <div id="banner"></div>
+  <div id="recentBox"></div>
+  <div id="setsBox"></div>
+  <div class="filt"><div class="row-label">Предмет</div>
+  <div class="row" id="subjects"></div>
+  <div class="row-label">Тип</div>
+  <div class="row" id="types"></div></div>
+  <div class="grid" id="grid"></div>
+
+  <div class="foot">
+    <span id="src"></span>
+    <span>Відкриваються в цій самій вкладці — щоб повернутися, натисніть «Назад» у браузері.</span>
+  </div>
+</div>
+
+<div class="ov" id="ov" role="dialog" aria-modal="true"><div class="sheet" id="sheet"></div></div>
+
+<script>
+const TYPES = {
+  'відео 360': {icon:'🎬', color:'#7b3fe4', how:'Запустіть відео. Якщо в плеєрі є значок окулярів (VR) — натисніть його для повного занурення. Якщо немає — розгорніть відео на весь екран і повертайте голову.'},
+  'тур':       {icon:'🧭', color:'#1f8a70', how:'Шукайте на сторінці кнопку «VR» або значок окулярів. Переміщення — наведіть контролер на стрілку чи точку й натисніть курок.'},
+  'webxr':     {icon:'🥽', color:'#c2410c', how:'Натисніть на сторінці кнопку «Enter VR» / «VR» і дозвольте доступ у вікні браузера. Вихід — кнопка Meta на контролері.'},
+  '3d-модель': {icon:'🧊', color:'#0e7490', how:'Відкрийте модель і натисніть значок окулярів (VR) унизу вікна перегляду.'},
+  'інше':      {icon:'🌐', color:'#475569', how:''}
+};
+const TNAME={'відео 360':'Відео 360°','тур':'Панорамний тур','webxr':'WebXR','3d-модель':'3D-модель','інше':'Інше'};
+const STATUS = {
+  ok:   {cls:'s-ok',   label:'✓ працює'},
+  part: {cls:'s-part', label:'◐ частково'},
+  bad:  {cls:'s-bad',  label:'✕ не працює'},
+  new:  {cls:'s-new',  label:'не перевірено'}
+};
+const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let items = [], state = {subject:'', type:'', set:'', q:'', check:LS.get('vr_check',false)};
+
+/* ---------- data ---------- */
+function parseCSV(t){
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){ if(c=='"'){ if(t[i+1]=='"'){f+='"';i++} else q=false } else f+=c }
+    else if(c=='"') q=true;
+    else if(c==','){row.push(f);f=''}
+    else if(c=='\n'||c=='\r'){ if(c=='\r'&&t[i+1]=='\n')i++; row.push(f);rows.push(row);row=[];f='' }
+    else f+=c;
+  }
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()!==''));
+}
+const COLS = {n:['№','номер','n'],title:['назва'],url:['посилання','url','адреса'],subject:['предмет'],type:['тип'],desc:['опис'],howto:['як увійти у vr','як увійти','інструкція'],checked:['перевірено','дата перевірки'],status:['статус'],set:['підбірка','підбірки'],by:['хто приніс','викладач']};
+function fromCSV(t){
+  const rows=parseCSV(t); if(!rows.length) return [];
+  const h=rows[0].map(x=>x.trim().toLowerCase());
+  const idx={}; for(const k in COLS){ idx[k]=h.findIndex(x=>COLS[k].includes(x)) }
+  return rows.slice(1).map(r=>{const o={};for(const k in idx)o[k]=idx[k]>=0?(r[idx[k]]||'').trim():'';return o});
+}
+function normType(t){t=(t||'').toLowerCase().trim();
+  if(/відео|video|360/.test(t)&&!/тур/.test(t))return 'відео 360';
+  if(/тур|панорам|tour/.test(t))return 'тур';
+  if(/webxr|xr|гра|симуля/.test(t))return 'webxr';
+  if(/3d|модел/.test(t))return '3d-модель';
+  return 'інше';}
+function normStatus(s,checked){s=(s||'').toLowerCase();
+  if(/не\s*прац|ні|bad|✕/.test(s))return 'bad';
+  if(/частк|part|◐/.test(s))return 'part';
+  if(/прац|так|ok|✓|\+/.test(s)||(checked&&!s))return 'ok';
+  return 'new';}
+function ytId(u){const m=u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);return m?m[1]:''}
+function prep(list){
+  let auto=0; const used=new Set(list.map(x=>parseInt(x.n)).filter(Boolean));
+  return list.filter(x=>x.url&&x.title).map(x=>{
+    let n=parseInt(x.n); if(!n){do{auto++}while(used.has(auto)); n=auto; used.add(n)}
+    const yt=ytId(x.url);
+    return {...x,n,type:normType(x.type||(yt?'відео 360':'')),st:normStatus(x.status,x.checked),yt,
+      subject:(x.subject||'Різне').trim(),sets:(x.set||'').split(/[;|]/).map(s=>s.trim()).filter(Boolean),
+      url: yt && /shorts|embed|live/.test(x.url) ? 'https://www.youtube.com/watch?v='+yt : x.url};
+  }).sort((a,b)=>a.n-b.n);
+}
+async function load(){
+  let src='', list=null, err='';
+  try{
+    if(SHEET_CSV){const r=await fetch(SHEET_CSV,{cache:'no-store'});if(!r.ok)throw 0;list=fromCSV(await r.text());src='Google-таблиця'}
+    else{const r=await fetch('materials.json',{cache:'no-store'});if(!r.ok)throw 0;list=await r.json();src='materials.json'}
+    LS.set('vr_cache',{list,src,at:Date.now()});
+  }catch(e){
+    const c=LS.get('vr_cache',null);
+    if(c){list=c.list;src=c.src;err='Немає зв’язку з джерелом — показано збережену копію від '+new Date(c.at).toLocaleString('uk-UA');}
+    else{list=[];err='Не вдалося завантажити список матеріалів.';}
+  }
+  items=prep(list);
+  document.getElementById('src').textContent='Джерело: '+src+' · матеріалів: '+items.length;
+  document.getElementById('banner').innerHTML=err?'<div class="banner">'+esc(err)+'</div>':'';
+  render(); route();
+}
+
+/* ---------- render ---------- */
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function visible(x){return state.check || x.st==='ok' || x.st==='part'}
+function thumbStyle(x){const T=TYPES[x.type];
+  return x.yt?`background-image:url(https://i.ytimg.com/vi/${x.yt}/hqdefault.jpg)`:`background:linear-gradient(135deg,${T.color},#1a2236)`}
+function card(x){const T=TYPES[x.type],S=STATUS[x.st];
+  return `<button class="card" data-n="${x.n}">
+    <div class="thumb" style="${thumbStyle(x)}">${x.yt?'':T.icon}</div>
+    <span class="num">${x.n}</span>
+    ${state.check||x.st!=='ok'?`<span class="dot ${S.cls}">${S.label}</span>`:''}
+    <div class="body"><div class="title">${esc(x.title)}</div>
+    <div class="meta">${esc(x.subject)} · ${T.icon} ${TNAME[x.type]}</div></div></button>`}
+function chips(el,vals,key,cls=''){
+  el.innerHTML=`<button class="chip ${cls} ${state[key]===''?'sel':''}" data-k="${key}" data-v="">Усі</button>`+
+    vals.map(v=>`<button class="chip ${cls} ${state[key]===v?'sel':''}" data-k="${key}" data-v="${esc(v)}">${esc(key==='type'?TYPES[v].icon+' '+TNAME[v]:v)}</button>`).join('');
+}
+function render(){
+  const pool=items.filter(visible);
+  const subj=[...new Set(pool.map(x=>x.subject))].sort((a,b)=>a.localeCompare(b,'uk'));
+  const typ=Object.keys(TYPES).filter(t=>pool.some(x=>x.type===t));
+  const sets=[...new Set(pool.flatMap(x=>x.sets))];
+  document.querySelectorAll('.filt').forEach(e=>e.style.display=pool.length?'':'none');
+  chips(document.getElementById('subjects'),subj,'subject');
+  chips(document.getElementById('types'),typ,'type');
+  document.getElementById('setsBox').innerHTML=sets.length?'<div class="row-label">Підбірки до уроків</div><div class="row" id="sets"></div>':'';
+  if(sets.length)chips(document.getElementById('sets'),sets,'set','set');
+  const q=state.q.toLowerCase();
+  const list=pool.filter(x=>(!state.subject||x.subject===state.subject)&&(!state.type||x.type===state.type)&&(!state.set||x.sets.includes(state.set))
+    &&(!q||(x.title+' '+x.desc+' '+x.subject+' '+x.n).toLowerCase().includes(q)));
+  const g=document.getElementById('grid');
+  if(list.length) g.innerHTML=list.map(card).join('');
+  else if(!state.check && items.length && !pool.length)
+    g.innerHTML=`<div class="empty" style="grid-column:1/-1">Перевірених матеріалів ще немає.<br>Усі ${items.length} чекають перевірки в окулярах.<br><button class="btn primary" id="goCheck">🛠 Перейти до перевірки</button></div>`;
+  else g.innerHTML='<div class="empty" style="grid-column:1/-1">Нічого не знайдено.</div>';
+  const rec=LS.get('vr_recent',[]).map(n=>items.find(x=>x.n===n)).filter(x=>x&&visible(x)).slice(0,4);
+  document.getElementById('recentBox').innerHTML=rec.length&&!state.q?'<div class="row-label">Нещодавно відкриті</div><div class="row recent">'+rec.map(x=>`<button class="chip" data-n="${x.n}">${x.n} · ${esc(x.title.length>34?x.title.slice(0,32)+'…':x.title)}</button>`).join('')+'</div>':'';
+  const ok=items.filter(x=>x.st==='ok'||x.st==='part').length;
+  document.getElementById('count').textContent=state.check?`Режим перевірки · перевірено ${ok} з ${items.length}`:`${ok} матеріалів, перевірених в окулярах`;
+  const cb=document.getElementById('checkBtn');cb.classList.toggle('on',state.check);cb.textContent=state.check?'🛠 Перевірка: увімк.':'🛠 Перевірка';
+}
+
+/* ---------- detail & keypad ---------- */
+const ov=document.getElementById('ov'),sheet=document.getElementById('sheet');
+function openOv(html){sheet.innerHTML=html;ov.classList.add('open');sheet.scrollTop=0}
+function closeOv(){ov.classList.remove('open');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
+function detail(x){
+  const T=TYPES[x.type],S=STATUS[x.st],how=x.howto||T.how;let host='';try{host=new URL(x.url).hostname.replace(/^www\./,'')}catch(e){}
+  openOv(`<div class="thumb" style="${thumbStyle(x)}">${x.yt?'':T.icon}</div><div class="in">
+    <div class="meta" style="margin:0 0 6px">№ ${x.n} · ${esc(x.subject)} · ${T.icon} ${TNAME[x.type]} · <span class="${S.cls}">${S.label}${x.checked?' ('+esc(x.checked)+')':''}</span></div>
+    <h2>${esc(x.title)}</h2>${x.desc?`<p>${esc(x.desc)}</p>`:''}
+    ${how?`<div class="how"><b>🥽 Як увійти у VR</b>${esc(how)}</div>`:''}
+    <div class="domain">${esc(host)}</div>
+    <div class="actions"><a class="btn primary" id="go" href="${esc(x.url)}">▶ Відкрити</a><button class="btn" data-close>← Назад до списку</button></div></div>`);
+  document.getElementById('go').onclick=()=>{const r=LS.get('vr_recent',[]).filter(n=>n!==x.n);r.unshift(x.n);LS.set('vr_recent',r.slice(0,8))};
+}
+let pad='';
+function keypad(){pad='';openOv(`<div class="in"><h2 style="text-align:center">Номер матеріалу</h2>
+  <div class="padshow" id="pshow">—</div><div class="padmsg" id="pmsg"> </div>
+  <div class="pad">${[1,2,3,4,5,6,7,8,9].map(d=>`<button data-d="${d}">${d}</button>`).join('')}<button data-d="del">⌫</button><button data-d="0">0</button><button data-d="go" style="background:var(--accent);border-color:var(--accent)">OK</button></div>
+  <div class="actions" style="justify-content:center"><button class="btn" data-close>Скасувати</button></div></div>`)}
+function padKey(d){const show=document.getElementById('pshow'),msg=document.getElementById('pmsg');
+  if(d==='del')pad=pad.slice(0,-1);else if(d==='go'){go();return}else if(pad.length<4)pad+=d;
+  show.textContent=pad||'—';msg.textContent=' ';
+  const x=items.find(i=>i.n===+pad);if(pad&&x)msg.textContent=x.title;
+  function go(){const x=items.find(i=>i.n===+pad);if(x)detail(x);else msg.textContent='Матеріалу з таким номером немає'}}
+
+/* ---------- routing: #12 відкриває матеріал, #підбірка=Назва фільтрує ---------- */
+function route(){const h=decodeURIComponent(location.hash.slice(1));if(!h)return;
+  if(/^\d+$/.test(h)){const x=items.find(i=>i.n===+h);if(x)detail(x)}
+  else if(h.startsWith('підбірка=')){state.set=h.slice(9);render()}}
+window.addEventListener('hashchange',route);
+
+/* ---------- events ---------- */
+document.addEventListener('click',e=>{
+  const t=e.target.closest('button,[data-close]');if(!t)return;
+  if(t.dataset.close!==undefined){closeOv();return}
+  if(t.dataset.d){padKey(t.dataset.d);return}
+  if(t.dataset.k){state[t.dataset.k]=t.dataset.v;render();return}
+  if(t.dataset.n){const x=items.find(i=>i.n===+t.dataset.n);if(x)detail(x);return}
+  if(t.id==='numBtn')keypad();
+  if(t.id==='checkBtn'||t.id==='goCheck'){state.check=!state.check||t.id==='goCheck';LS.set('vr_check',state.check);render()}
+});
+ov.addEventListener('click',e=>{if(e.target===ov)closeOv()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOv();
+  if(ov.classList.contains('open')&&document.getElementById('pshow')){if(/^\d$/.test(e.key))padKey(e.key);if(e.key==='Backspace')padKey('del');if(e.key==='Enter')padKey('go')}});
+document.getElementById('q').addEventListener('input',e=>{state.q=e.target.value.trim();render()});
+load();
+</script>
+</body>
+</html>
