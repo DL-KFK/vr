@@ -20,6 +20,7 @@ const SHEET_CSV = '';
   --r:18px;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html{font-size:20px}
 body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4;-webkit-tap-highlight-color:transparent}
 button,input{font:inherit;color:inherit}
@@ -89,6 +90,8 @@ header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18p
       <div><h1>VR-лабораторія</h1><small id="count">Завантаження…</small></div>
     </div>
     <input class="search" id="q" type="search" placeholder="Пошук…" autocomplete="off">
+    <button class="btn primary" id="vrBtn" hidden>🥽 Увійти у VR</button>
+    <button class="btn" id="arBtn" hidden title="Картки поверх реальної кімнати">👓 Змішана реальність</button>
     <button class="btn primary" id="numBtn">🔢 За номером</button>
     <button class="btn" id="checkBtn" title="Показати також неперевірені й несправні матеріали">🛠 Перевірка</button>
   </header>
@@ -241,7 +244,7 @@ function detail(x){
     ${how?`<div class="how"><b>🥽 Як увійти у VR</b>${esc(how)}</div>`:''}
     <div class="domain">${esc(host)}</div>
     <div class="actions"><a class="btn primary" id="go" href="${esc(x.url)}">▶ Відкрити</a><button class="btn" data-close>← Назад до списку</button></div></div>`);
-  document.getElementById('go').onclick=()=>{const r=LS.get('vr_recent',[]).filter(n=>n!==x.n);r.unshift(x.n);LS.set('vr_recent',r.slice(0,8))};
+  document.getElementById('go').onclick=()=>remember(x.n);
 }
 let pad='';
 function keypad(){pad='';openOv(`<div class="in"><h2 style="text-align:center">Номер матеріалу</h2>
@@ -268,6 +271,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.k){state[t.dataset.k]=t.dataset.v;render();return}
   if(t.dataset.n){const x=items.find(i=>i.n===+t.dataset.n);if(x)detail(x);return}
   if(t.id==='numBtn')keypad();
+  if(t.id==='vrBtn'||t.id==='arBtn')enterRoom(t.dataset.mode||(t.id==='vrBtn'?'immersive-vr':'immersive-ar'));
   if(t.id==='checkBtn'||t.id==='goCheck'){state.check=!state.check||t.id==='goCheck';LS.set('vr_check',state.check);render()}
 });
 ov.addEventListener('click',e=>{if(e.target===ov)closeOv()});
@@ -275,6 +279,22 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeOv();
   if(ov.classList.contains('open')&&document.getElementById('pshow')){if(/^\d$/.test(e.key))padKey(e.key);if(e.key==='Backspace')padKey('del');if(e.key==='Enter')padKey('go')}});
 document.getElementById('q').addEventListener('input',e=>{state.q=e.target.value.trim();render()});
 load();
+
+/* ---------- VR-режим (room.js вантажиться заздалегідь, щоб вхід у VR стався прямо в момент натискання) ---------- */
+function remember(n){const r=LS.get('vr_recent',[]).filter(k=>k!==n);r.unshift(n);LS.set('vr_recent',r.slice(0,8))}
+window.VRHUB={items:()=>items.filter(visible),TYPES,TNAME,STATUS,remember};
+let roomP=null,roomMod=null;
+function loadRoom(){return roomP||(roomP=import('./room.js').then(m=>roomMod=m))}
+function roomErr(e){document.getElementById('banner').innerHTML='<div class="banner">Не вдалося увійти у VR: '+esc(e&&e.message||e)+'</div>'}
+function enterRoom(mode){
+  if(roomMod){roomMod.enter(VRHUB,mode).catch(roomErr);return}
+  loadRoom().then(m=>m.enter(VRHUB,mode)).catch(roomErr);
+}
+if(navigator.xr&&navigator.xr.isSessionSupported){
+  [['immersive-vr','vrBtn'],['immersive-ar','arBtn']].forEach(([m,id])=>navigator.xr.isSessionSupported(m)
+    .then(ok=>{if(ok){document.getElementById(id).hidden=false;loadRoom().catch(()=>{})}}).catch(()=>{}));
+}
+if(/[?&]vrpreview/.test(location.search)){const b=document.getElementById('vrBtn');b.hidden=false;b.textContent='🥽 VR (перегляд на ПК)';b.dataset.mode='preview';loadRoom()}
 </script>
 </body>
 </html>
