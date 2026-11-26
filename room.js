@@ -214,7 +214,8 @@ function showDetail(x, card) {
     place(openApp, ang - 0.38 / r, -0.4, r); place(openWeb, ang + 0.1 / r, -0.4, r); place(back, ang + 0.47 / r, -0.4, r);
     detailG.add(openApp, openWeb, back);
   } else {
-    const open = button(0.42, 0.12, '▶ Відкрити', { bg: '#5b8cff', border: '#5b8cff', action: () => go(x) });
+    const wrap = H.wrapLink ? H.wrapLink(x) : '';
+    const open = button(0.42, 0.12, '▶ Відкрити', { bg: '#5b8cff', border: '#5b8cff', action: () => go(x, wrap || undefined) });
     place(open, ang - 0.2 / r, -0.4, r); place(back, ang + 0.2 / r, -0.4, r);
     detailG.add(open, back);
   }

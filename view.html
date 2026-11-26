@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VR-лабораторія · перегляд</title>
+<meta name="theme-color" content="#0e1320">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235b8cff'/%3E%3Cpath d='M10 24h44v18a6 6 0 0 1-6 6H40l-5-7h-6l-5 7h-8a6 6 0 0 1-6-6z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0e1320;--panel:#171f31;--panel2:#1f2940;--line:#2b3754;--text:#eef2fb;--muted:#9aa7c4;--accent:#5b8cff}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:20px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+.bar{flex:none;display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.btn{min-height:60px;padding:0 24px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-weight:700;display:inline-flex;align-items:center;gap:10px;text-decoration:none;white-space:nowrap}
+.btn:hover,.btn:focus-visible{border-color:var(--accent);outline:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.ttl{flex:1;min-width:0}
+.ttl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl small{color:var(--muted);font-size:.75rem}
+.stage{flex:1;position:relative;min-height:0}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.msg{max-width:760px;margin:60px auto;padding:0 16px;text-align:center;color:var(--muted)}
+.msg .btn{margin-top:20px}
+@media (max-width:600px){html,body{font-size:17px}.bar{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <a class="btn primary" id="back" href="./">← До лаунчера</a>
+  <div class="ttl"><b id="title">Завантаження…</b><small id="hint"></small></div>
+</div>
+<div class="stage" id="stage"></div>
+
+<script src="data.js"></script>
+<script>
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n=parseInt(new URLSearchParams(location.search).get('n'));
+const stage=document.getElementById('stage');
+
+/* Повернення: якщо прийшли з лаунчера — крок назад (лаунчер відкриється там, де його залишили). */
+document.getElementById('back').addEventListener('click',e=>{
+  try{ if(document.referrer&&new URL(document.referrer).origin===location.origin&&history.length>1){ e.preventDefault(); history.back(); } }catch(_){}
+});
+
+function show(x){
+  if(!x){ document.getElementById('title').textContent='Матеріал не знайдено'; stage.innerHTML='<div class="msg">Матеріалу з номером '+esc(n)+' немає в списку.<br><a class="btn" href="./">← До лаунчера</a></div>'; return; }
+  document.title=x.title+' · VR-лабораторія';
+  document.getElementById('title').textContent='№ '+x.n+' · '+x.title;
+  const uid=sketchfabUid(x.url);
+  if(uid){
+    document.getElementById('hint').textContent='Торкніться моделі, щоб увійти у VR. Після виходу з VR ви повернетеся на цю сторінку.';
+    const src='https://sketchfab.com/models/'+uid+'/embed?autostart=1&vr_link_navigation=1&ui_theme=dark&dnt=1';
+    stage.innerHTML='<iframe src="'+src+'" title="'+esc(x.title)+'" allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking allowfullscreen></iframe>';
+    return;
+  }
+  /* Інші сайти здебільшого не дозволяють вбудовувати себе — відкриваємо напряму. */
+  if(/skfb\.ly\//.test(x.url)){ stage.innerHTML='<div class="msg">У таблиці коротке посилання skfb.ly — з нього модель не вбудувати. Замініть його в таблиці на повне посилання зі сторінки моделі (sketchfab.com/3d-models/…).<br><a class="btn primary" href="'+esc(x.url)+'">▶ Відкрити на Sketchfab</a></div>'; return; }
+  stage.innerHTML='<div class="msg">Цей матеріал відкривається на сайті автора.<br><a class="btn primary" href="'+esc(x.url)+'">▶ Відкрити</a></div>';
+}
+
+(async()=>{
+  const c=LS.get('vr_cache',null);
+  let x=c?prep(c.list).find(i=>i.n===n):null;
+  if(x) show(x);
+  const {list}=await loadList();
+  const fresh=prep(list).find(i=>i.n===n);
+  if(!x||(fresh&&fresh.url!==x.url)) show(fresh);
+})();
+</script>
+</body>
+</html>

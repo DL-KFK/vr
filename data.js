@@ -1,0 +1,101 @@
+/* Спільні дані хабу: джерело списку, розбір таблиці, типи й статуси, спеціальні посилання.
+   Підключається в index.html і view.html. */
+/* ===== Налаштування =====
+   SHEET_CSV — посилання на Google-таблицю, опубліковану як CSV
+   (Файл → Поділитися → Опублікувати в інтернеті → CSV). Порожньо — береться materials.json поруч. */
+const SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQznX9UXPQtTPvhOkOgQc3iViKQti80N5cuvypgMpB6bquJzJImwrKq-fs4Oi-fby3f62DjRbqXGDq3/pub?gid=1171261909&single=true&output=csv';
+
+const TYPES = {
+  'відео 360': {icon:'🎬', color:'#7b3fe4', how:'Відео з YouTube на окулярах відкривається в додатку YouTube: запустіть відео й натисніть значок окулярів (VR) у плеєрі. Відео з інших сайтів — розгорніть на весь екран і повертайте голову.'},
+  'тур':       {icon:'🧭', color:'#1f8a70', how:'Шукайте на сторінці кнопку «VR» або значок окулярів. Переміщення — наведіть контролер на стрілку чи точку й натисніть курок.'},
+  'webxr':     {icon:'🥽', color:'#c2410c', how:'Натисніть на сторінці кнопку «Enter VR» / «VR» і дозвольте доступ у вікні браузера. Вихід — кнопка Meta на контролері.'},
+  '3d-модель': {icon:'🧊', color:'#0e7490', how:'Відкрийте модель і натисніть значок окулярів (VR) унизу вікна перегляду.'},
+  'інше':      {icon:'🌐', color:'#475569', how:''}
+};
+const TNAME={'відео 360':'Відео 360°','тур':'Панорамний тур','webxr':'WebXR','3d-модель':'3D-модель','інше':'Інше'};
+const STATUS = {
+  ok:   {cls:'s-ok',   label:'✓ працює'},
+  part: {cls:'s-part', label:'◐ частково'},
+  bad:  {cls:'s-bad',  label:'✕ не працює'},
+  new:  {cls:'s-new',  label:'не перевірено'}
+};
+const LS = {get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+
+/* ---------- data ---------- */
+function parseCSV(t){
+  const rows=[];let row=[],f='',q=false;
+  for(let i=0;i<t.length;i++){const c=t[i];
+    if(q){ if(c=='"'){ if(t[i+1]=='"'){f+='"';i++} else q=false } else f+=c }
+    else if(c=='"') q=true;
+    else if(c==','){row.push(f);f=''}
+    else if(c=='\n'||c=='\r'){ if(c=='\r'&&t[i+1]=='\n')i++; row.push(f);rows.push(row);row=[];f='' }
+    else f+=c;
+  }
+  if(f!==''||row.length){row.push(f);rows.push(row)}
+  return rows.filter(r=>r.some(x=>x.trim()!==''));
+}
+const COLS = {n:['№','номер','n'],title:['назва'],url:['посилання','url','адреса'],subject:['предмет'],type:['тип'],desc:['опис'],howto:['як увійти у vr','як увійти','інструкція'],checked:['перевірено','дата перевірки'],status:['статус'],set:['підбірка','підбірки'],by:['хто приніс','викладач']};
+function fromCSV(t){
+  const rows=parseCSV(t); if(!rows.length) return [];
+  const h=rows[0].map(x=>x.trim().toLowerCase());
+  const idx={}; for(const k in COLS){ idx[k]=h.findIndex(x=>COLS[k].includes(x)) }
+  return rows.slice(1).map(r=>{const o={};for(const k in idx)o[k]=idx[k]>=0?(r[idx[k]]||'').trim():'';return o});
+}
+function normType(t){t=(t||'').toLowerCase().trim();
+  if(/відео|video|360/.test(t)&&!/тур/.test(t))return 'відео 360';
+  if(/тур|панорам|tour/.test(t))return 'тур';
+  if(/webxr|xr|гра|симуля/.test(t))return 'webxr';
+  if(/3d|модел/.test(t))return '3d-модель';
+  return 'інше';}
+/* «Перевірено»: дата або «так» — перевірено; порожньо, «ні», «-» — ще ні */
+function isChecked(c){c=(c||'').trim().toLowerCase();return !!c&&!/^(ні|нi|no|нет|-|—|false|0)$/.test(c)}
+function normStatus(s,checked){s=(s||'').trim().toLowerCase();
+  if(/не\s*прац|^ні$|bad|✕/.test(s))return 'bad';
+  if(/частк|part|◐/.test(s))return 'part';
+  if(/прац|^так$|ok|✓|\+/.test(s))return 'ok';
+  if(!s&&isChecked(checked))return 'ok';
+  return 'new';}
+function ytId(u){const m=u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);return m?m[1]:''}
+function prep(list){
+  let auto=0; const used=new Set(list.map(x=>parseInt(x.n)).filter(Boolean));
+  return list.filter(x=>x.url&&x.title).map(x=>{
+    let n=parseInt(x.n); if(!n){do{auto++}while(used.has(auto)); n=auto; used.add(n)}
+    const yt=ytId(x.url);
+    return {...x,n,type:normType(x.type||(yt?'відео 360':'')),st:normStatus(x.status,x.checked),yt,
+      subject:(x.subject||'Різне').trim(),sets:(x.set||'').split(/[;|]/).map(s=>s.trim()).filter(Boolean),
+      url: yt && /shorts|embed|live/.test(x.url) ? 'https://www.youtube.com/watch?v='+yt : x.url};
+  }).sort((a,b)=>a.n-b.n);
+}
+
+async function loadList(){
+  let src='', list=null, err='';
+  try{
+    if(SHEET_CSV){const r=await fetch(SHEET_CSV,{cache:'no-store'});if(!r.ok)throw 0;list=fromCSV(await r.text());src='Google-таблиця'}
+    else{const r=await fetch('materials.json',{cache:'no-store'});if(!r.ok)throw 0;list=await r.json();src='materials.json'}
+    LS.set('vr_cache',{list,src,at:Date.now()});
+  }catch(e){
+    const c=LS.get('vr_cache',null);
+    if(c){list=c.list;src=c.src;err='Немає зв’язку з джерелом — показано збережену копію від '+new Date(c.at).toLocaleString('uk-UA');}
+    else{list=[];err='Не вдалося завантажити список матеріалів.';}
+  }
+  return {list,src,err};
+}
+
+/* YouTube-відео на Quest відкриваємо в додатку YouTube (у браузері немає повноекранного VR для 360°).
+   Android intent-посилання; якщо додаток не встановлено — браузер відкриє browser_fallback_url. */
+const IS_QUEST=/OculusBrowser|Quest/i.test(navigator.userAgent);
+const YT_APP='com.google.android.apps.youtube.vr.oculus';
+function appLink(x){
+  if(!(IS_QUEST||/[?&]quest/.test(location.search))) return '';
+  let u; try{u=new URL(x.url)}catch(e){return ''}
+  if(!/(^|\.)(youtube\.com|youtu\.be)$/.test(u.hostname)) return '';
+  const path=x.yt?'/watch?v='+x.yt:u.pathname+u.search;   // відео, канал чи плейлист
+  const web='https://www.youtube.com'+path;
+  return 'intent://www.youtube.com'+path+'#Intent;scheme=https;package='+YT_APP+';S.browser_fallback_url='+encodeURIComponent(web)+';end';
+}
+
+/* Sketchfab відкриваємо в обгортці view.html: модель на весь екран, один дотик — і VR,
+   а після виходу з VR видно кнопку «До лаунчера». Потрібне повне посилання з ідентифікатором моделі. */
+function sketchfabUid(u){const m=String(u||'').match(/sketchfab\.com\/(?:3d-models\/[^\/?#]*-|models\/)([0-9a-f]{32})/i);return m?m[1]:''}
+function wrapLink(x){return sketchfabUid(x.url)||/skfb\.ly\//.test(x.url)?'view.html?n='+x.n:''}
