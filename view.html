@@ -9,6 +9,7 @@
 <style>
 :root{--bg:#0e1320;--panel:#171f31;--panel2:#1f2940;--line:#2b3754;--text:#eef2fb;--muted:#9aa7c4;--accent:#5b8cff}
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--text);font:20px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
 .bar{flex:none;display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -29,6 +30,7 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000
 <div class="bar">
   <a class="btn primary" id="back" href="./">← До лаунчера</a>
   <div class="ttl"><b id="title">Завантаження…</b><small id="hint"></small></div>
+  <button class="btn" id="fs" type="button" hidden>⛶ На весь екран</button>
 </div>
 <div class="stage" id="stage"></div>
 
@@ -37,6 +39,9 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const n=parseInt(new URLSearchParams(location.search).get('n'));
 const stage=document.getElementById('stage');
+const fsBtn=document.getElementById('fs');
+fsBtn.addEventListener('click',()=>{ try{ if(document.fullscreenElement) document.exitFullscreen(); else (stage.requestFullscreen||stage.webkitRequestFullscreen).call(stage); }catch(e){} });
+document.addEventListener('fullscreenchange',()=>{ fsBtn.textContent=document.fullscreenElement?'✕ Вийти з повного екрана':'⛶ На весь екран'; });
 
 /* Повернення: якщо прийшли з лаунчера — крок назад (лаунчер відкриється там, де його залишили). */
 document.getElementById('back').addEventListener('click',e=>{
@@ -49,10 +54,16 @@ function show(x){
   document.getElementById('title').textContent='№ '+x.n+' · '+x.title;
   const uid=sketchfabUid(x.url);
   if(uid){
-    document.getElementById('hint').textContent='Торкніться моделі, щоб увійти у VR. Після виходу з VR ви повернетеся на цю сторінку.';
-    const src='https://sketchfab.com/models/'+uid+'/embed?autostart=1&vr_link_navigation=1&ui_theme=dark&dnt=1';
+    document.getElementById('hint').textContent='Щоб увійти у VR, натисніть значок окулярів у правому нижньому куті плеєра. Після виходу з VR ви повернетеся на цю сторінку.';
+    const src='https://sketchfab.com/models/'+uid+'/embed?autostart=1&ui_theme=dark&dnt=1';
     stage.innerHTML='<iframe src="'+src+'" title="'+esc(x.title)+'" allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking allowfullscreen></iframe>';
-    return;
+    fsBtn.hidden=false; return;
+  }
+  const emb=embedSrc(x);
+  if(emb){
+    document.getElementById('hint').textContent='Панорама Google: роздивляйтеся, перетягуючи курком. VR-режиму Google не дає — розгорніть на весь екран кнопкою праворуч.';
+    stage.innerHTML='<iframe src="'+esc(emb)+'" title="'+esc(x.title)+'" allow="fullscreen; accelerometer; gyroscope" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>';
+    fsBtn.hidden=false; return;
   }
   /* Інші сайти здебільшого не дозволяють вбудовувати себе — відкриваємо напряму. */
   if(/skfb\.ly\//.test(x.url)){ stage.innerHTML='<div class="msg">У таблиці коротке посилання skfb.ly — з нього модель не вбудувати. Замініть його в таблиці на повне посилання зі сторінки моделі (sketchfab.com/3d-models/…).<br><a class="btn primary" href="'+esc(x.url)+'">▶ Відкрити на Sketchfab</a></div>'; return; }

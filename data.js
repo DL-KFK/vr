@@ -35,7 +35,7 @@ function parseCSV(t){
   if(f!==''||row.length){row.push(f);rows.push(row)}
   return rows.filter(r=>r.some(x=>x.trim()!==''));
 }
-const COLS = {n:['№','номер','n'],title:['назва'],url:['посилання','url','адреса'],subject:['предмет'],type:['тип'],desc:['опис'],howto:['як увійти у vr','як увійти','інструкція'],checked:['перевірено','дата перевірки'],status:['статус'],set:['підбірка','підбірки'],by:['хто приніс','викладач']};
+const COLS = {embed:['вбудовування','вбудувати','embed','iframe'],n:['№','номер','n'],title:['назва'],url:['посилання','url','адреса'],subject:['предмет'],type:['тип'],desc:['опис'],howto:['як увійти у vr','як увійти','інструкція'],checked:['перевірено','дата перевірки'],status:['статус'],set:['підбірка','підбірки'],by:['хто приніс','викладач']};
 function fromCSV(t){
   const rows=parseCSV(t); if(!rows.length) return [];
   const h=rows[0].map(x=>x.trim().toLowerCase());
@@ -98,4 +98,10 @@ function appLink(x){
 /* Sketchfab відкриваємо в обгортці view.html: модель на весь екран, один дотик — і VR,
    а після виходу з VR видно кнопку «До лаунчера». Потрібне повне посилання з ідентифікатором моделі. */
 function sketchfabUid(u){const m=String(u||'').match(/sketchfab\.com\/(?:3d-models\/[^\/?#]*-|models\/)([0-9a-f]{32})/i);return m?m[1]:''}
-function wrapLink(x){return sketchfabUid(x.url)||/skfb\.ly\//.test(x.url)?'view.html?n='+x.n:''}
+/* Панорами Google Street View: повноцінного VR Google не дає, тож показуємо їх в обгортці на весь екран.
+   Береться колонка «Вбудовування» (посилання або весь код <iframe> з «Поділитися → Вбудувати карту»)
+   або саме посилання, якщо це google.com/maps/embed. */
+function embedSrc(x){let e=(x.embed||'').trim();const m=e.match(/src=["']([^"']+)["']/);if(m)e=m[1];
+  if(!e&&/^https:\/\/www\.google\.com\/maps\/embed/.test(x.url||''))e=x.url;
+  return /^https:\/\/www\.google\.com\/maps\/embed/.test(e)?e.replace(/&amp;/g,'&'):''}
+function wrapLink(x){return sketchfabUid(x.url)||/skfb\.ly\//.test(x.url)||embedSrc(x)?'view.html?n='+x.n:''}
