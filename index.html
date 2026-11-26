@@ -33,6 +33,7 @@ header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18p
 .logo small{display:block;color:var(--muted);font-size:.75rem;font-weight:400}
 .btn{min-height:56px;padding:0 22px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-weight:600;display:inline-flex;align-items:center;gap:10px}
 .btn:hover,.btn:focus-visible{background:var(--panel2);outline:none;border-color:var(--accent)}
+a.btn{color:var(--text);text-decoration:none}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-t)}
 .btn.primary:hover{filter:brightness(1.1)}
 .btn.on{background:#3a2f12;border-color:var(--part);color:#ffd98a}
@@ -115,7 +116,7 @@ header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18p
 
 <script>
 const TYPES = {
-  'відео 360': {icon:'🎬', color:'#7b3fe4', how:'Запустіть відео. Якщо в плеєрі є значок окулярів (VR) — натисніть його для повного занурення. Якщо немає — розгорніть відео на весь екран і повертайте голову.'},
+  'відео 360': {icon:'🎬', color:'#7b3fe4', how:'Відео з YouTube на окулярах відкривається в додатку YouTube: запустіть відео й натисніть значок окулярів (VR) у плеєрі. Відео з інших сайтів — розгорніть на весь екран і повертайте голову.'},
   'тур':       {icon:'🧭', color:'#1f8a70', how:'Шукайте на сторінці кнопку «VR» або значок окулярів. Переміщення — наведіть контролер на стрілку чи точку й натисніть курок.'},
   'webxr':     {icon:'🥽', color:'#c2410c', how:'Натисніть на сторінці кнопку «Enter VR» / «VR» і дозвольте доступ у вікні браузера. Вихід — кнопка Meta на контролері.'},
   '3d-модель': {icon:'🧊', color:'#0e7490', how:'Відкрийте модель і натисніть значок окулярів (VR) унизу вікна перегляду.'},
@@ -237,14 +238,16 @@ const ov=document.getElementById('ov'),sheet=document.getElementById('sheet');
 function openOv(html){sheet.innerHTML=html;ov.classList.add('open');sheet.scrollTop=0}
 function closeOv(){ov.classList.remove('open');if(location.hash)history.replaceState(null,'',location.pathname+location.search)}
 function detail(x){
+  const app=appLink(x);
   const T=TYPES[x.type],S=STATUS[x.st],how=x.howto||T.how;let host='';try{host=new URL(x.url).hostname.replace(/^www\./,'')}catch(e){}
   openOv(`<div class="thumb" style="${thumbStyle(x)}">${x.yt?'':T.icon}</div><div class="in">
     <div class="meta" style="margin:0 0 6px">№ ${x.n} · ${esc(x.subject)} · ${T.icon} ${TNAME[x.type]} · <span class="${S.cls}">${S.label}${x.checked?' ('+esc(x.checked)+')':''}</span></div>
     <h2>${esc(x.title)}</h2>${x.desc?`<p>${esc(x.desc)}</p>`:''}
     ${how?`<div class="how"><b>🥽 Як увійти у VR</b>${esc(how)}</div>`:''}
     <div class="domain">${esc(host)}</div>
-    <div class="actions"><a class="btn primary" id="go" href="${esc(x.url)}">▶ Відкрити</a><button class="btn" data-close>← Назад до списку</button></div></div>`);
-  document.getElementById('go').onclick=()=>remember(x.n);
+    <div class="actions">${app?`<a class="btn primary go" href="${esc(app)}">▶ У додатку YouTube</a><a class="btn go" href="${esc(x.url)}">У браузері</a>`:`<a class="btn primary go" href="${esc(x.url)}">▶ Відкрити</a>`}<button class="btn" data-close>← Назад до списку</button></div>
+    ${app?'<p class="domain" style="margin-top:10px">У браузері відео 360° не відкривається в повноекранному VR — тому за замовчуванням воно йде в додаток YouTube. Якщо додаток не відкрився, натисніть «У браузері».</p>':''}</div>`);
+  document.querySelectorAll('.go').forEach(a=>a.onclick=()=>remember(x.n));
 }
 let pad='';
 function keypad(){pad='';openOv(`<div class="in"><h2 style="text-align:center">Номер матеріалу</h2>
@@ -282,7 +285,19 @@ load();
 
 /* ---------- VR-режим (room.js вантажиться заздалегідь, щоб вхід у VR стався прямо в момент натискання) ---------- */
 function remember(n){const r=LS.get('vr_recent',[]).filter(k=>k!==n);r.unshift(n);LS.set('vr_recent',r.slice(0,8))}
-window.VRHUB={items:()=>items.filter(visible),TYPES,TNAME,STATUS,remember};
+/* YouTube-відео на Quest відкриваємо в додатку YouTube (у браузері немає повноекранного VR для 360°).
+   Android intent-посилання; якщо додаток не встановлено — браузер відкриє browser_fallback_url. */
+const IS_QUEST=/OculusBrowser|Quest/i.test(navigator.userAgent);
+const YT_APP='com.google.android.apps.youtube.vr.oculus';
+function appLink(x){
+  if(!(IS_QUEST||/[?&]quest/.test(location.search))) return '';
+  let u; try{u=new URL(x.url)}catch(e){return ''}
+  if(!/(^|\.)(youtube\.com|youtu\.be)$/.test(u.hostname)) return '';
+  const path=x.yt?'/watch?v='+x.yt:u.pathname+u.search;   // відео, канал чи плейлист
+  const web='https://www.youtube.com'+path;
+  return 'intent://www.youtube.com'+path+'#Intent;scheme=https;package='+YT_APP+';S.browser_fallback_url='+encodeURIComponent(web)+';end';
+}
+window.VRHUB={items:()=>items.filter(visible),TYPES,TNAME,STATUS,remember,appLink};
 let roomP=null,roomMod=null;
 function loadRoom(){return roomP||(roomP=import('./room.js').then(m=>roomMod=m))}
 function roomErr(e){document.getElementById('banner').innerHTML='<div class="banner">Не вдалося увійти у VR: '+esc(e&&e.message||e)+'</div>'}

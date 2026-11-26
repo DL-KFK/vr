@@ -128,7 +128,7 @@ function build(mode) {
     renderer.xr.enabled = true;
     renderer.xr.setReferenceSpaceType('local');
     renderer.xr.setSession(session);
-    session.addEventListener('end', cleanup);
+    session.addEventListener('end', onEnd);
   } else preview();
   renderer.setAnimationLoop(frame);
 }
@@ -206,24 +206,47 @@ function showDetail(x, card) {
     }
   });
   place(p, ang, 0.05, r); detailG.add(p);
-  const open = button(0.42, 0.12, '▶ Відкрити', { bg: '#5b8cff', border: '#5b8cff', action: () => go(x) });
+  const app = H.appLink ? H.appLink(x) : '';
   const back = button(0.32, 0.12, '← Назад', { action: closeDetail });
-  place(open, ang - 0.2 / r, -0.4, r); place(back, ang + 0.2 / r, -0.4, r);
-  detailG.add(open, back);
+  if (app) {
+    const openApp = button(0.58, 0.12, '▶ У додатку YouTube', { bg: '#5b8cff', border: '#5b8cff', action: () => go(x, app) });
+    const openWeb = button(0.34, 0.12, 'У браузері', { action: () => go(x) });
+    place(openApp, ang - 0.38 / r, -0.4, r); place(openWeb, ang + 0.1 / r, -0.4, r); place(back, ang + 0.47 / r, -0.4, r);
+    detailG.add(openApp, openWeb, back);
+  } else {
+    const open = button(0.42, 0.12, '▶ Відкрити', { bg: '#5b8cff', border: '#5b8cff', action: () => go(x) });
+    place(open, ang - 0.2 / r, -0.4, r); place(back, ang + 0.2 / r, -0.4, r);
+    detailG.add(open, back);
+  }
   cardsG.visible = false; uiG.visible = false;
 }
 function closeDetail() { openItem = null; detailG.clear(); cardsG.visible = true; uiG.visible = true; }
 
-function go(x) {
+// Перехід і вихід: спершу завершуємо VR-сесію і чекаємо, поки браузер повернеться до звичайного вікна,
+// і лише потім прибираємо сцену та переходимо на інший сайт. Якщо зробити це одразу, Quest лишає користувача
+// в порожньому (білому) просторі переходу.
+let pendingNav = null;
+function go(x, url) {
   H.remember(x.n);
-  const nav = () => { location.href = x.url; };
-  if (session) { session.removeEventListener('end', cleanup); session.end().finally(() => { cleanup(); nav(); }); }
-  else { cleanup(); nav(); }
+  url = url || x.url;
+  if (session) { pendingNav = url; session.end(); }
+  else { cleanup(); location.href = url; }
 }
 function leave() { if (session) session.end(); else cleanup(); }
+function onEnd() {
+  if (renderer) renderer.setAnimationLoop(null);
+  session = null;
+  setTimeout(() => {
+    cleanup();
+    if (pendingNav) {
+      const u = pendingNav; pendingNav = null;
+      requestAnimationFrame(() => setTimeout(() => { location.href = u; }, 150));
+    }
+  }, 600);
+}
 function cleanup() {
   if (!renderer) return;
-  renderer.setAnimationLoop(null); renderer.dispose(); wrap.remove();
+  renderer.setAnimationLoop(null); wrap.remove(); renderer.dispose();
   renderer = null; session = null; rays = []; removeEventListener('keydown', esc);
 }
 function activate(m) { if (m.userData.action) m.userData.action(); }
