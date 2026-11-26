@@ -10,7 +10,7 @@
 /* ===== Налаштування =====
    SHEET_CSV — посилання на Google-таблицю, опубліковану як CSV
    (Файл → Поділитися → Опублікувати в інтернеті → CSV). Порожньо — береться materials.json поруч. */
-const SHEET_CSV = '';
+const SHEET_CSV = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQznX9UXPQtTPvhOkOgQc3iViKQti80N5cuvypgMpB6bquJzJImwrKq-fs4Oi-fby3f62DjRbqXGDq3/pub?gid=1171261909&single=true&output=csv';
 </script>
 <style>
 :root{
@@ -159,10 +159,13 @@ function normType(t){t=(t||'').toLowerCase().trim();
   if(/webxr|xr|гра|симуля/.test(t))return 'webxr';
   if(/3d|модел/.test(t))return '3d-модель';
   return 'інше';}
-function normStatus(s,checked){s=(s||'').toLowerCase();
-  if(/не\s*прац|ні|bad|✕/.test(s))return 'bad';
+/* «Перевірено»: дата або «так» — перевірено; порожньо, «ні», «-» — ще ні */
+function isChecked(c){c=(c||'').trim().toLowerCase();return !!c&&!/^(ні|нi|no|нет|-|—|false|0)$/.test(c)}
+function normStatus(s,checked){s=(s||'').trim().toLowerCase();
+  if(/не\s*прац|^ні$|bad|✕/.test(s))return 'bad';
   if(/частк|part|◐/.test(s))return 'part';
-  if(/прац|так|ok|✓|\+/.test(s)||(checked&&!s))return 'ok';
+  if(/прац|^так$|ok|✓|\+/.test(s))return 'ok';
+  if(!s&&isChecked(checked))return 'ok';
   return 'new';}
 function ytId(u){const m=u.match(/(?:youtu\.be\/|v=|\/shorts\/|\/embed\/|\/live\/)([\w-]{11})/);return m?m[1]:''}
 function prep(list){
@@ -208,6 +211,7 @@ function chips(el,vals,key,cls=''){
   el.innerHTML=`<button class="chip ${cls} ${state[key]===''?'sel':''}" data-k="${key}" data-v="">Усі</button>`+
     vals.map(v=>`<button class="chip ${cls} ${state[key]===v?'sel':''}" data-k="${key}" data-v="${esc(v)}">${esc(key==='type'?TYPES[v].icon+' '+TNAME[v]:v)}</button>`).join('');
 }
+function plural(n,one,few,many){const m=n%10,h=n%100;return m===1&&h!==11?one:m>=2&&m<=4&&(h<12||h>14)?few:many}
 function render(){
   const pool=items.filter(visible);
   const subj=[...new Set(pool.map(x=>x.subject))].sort((a,b)=>a.localeCompare(b,'uk'));
@@ -229,7 +233,7 @@ function render(){
   const rec=LS.get('vr_recent',[]).map(n=>items.find(x=>x.n===n)).filter(x=>x&&visible(x)).slice(0,4);
   document.getElementById('recentBox').innerHTML=rec.length&&!state.q?'<div class="row-label">Нещодавно відкриті</div><div class="row recent">'+rec.map(x=>`<button class="chip" data-n="${x.n}">${x.n} · ${esc(x.title.length>34?x.title.slice(0,32)+'…':x.title)}</button>`).join('')+'</div>':'';
   const ok=items.filter(x=>x.st==='ok'||x.st==='part').length;
-  document.getElementById('count').textContent=state.check?`Режим перевірки · перевірено ${ok} з ${items.length}`:`${ok} матеріалів, перевірених в окулярах`;
+  document.getElementById('count').textContent=state.check?`Режим перевірки · перевірено ${ok} з ${items.length}`:`${ok} ${plural(ok,'матеріал','матеріали','матеріалів')}, ${ok%10===1&&ok%100!==11?'перевірений':'перевірених'} в окулярах`;
   const cb=document.getElementById('checkBtn');cb.classList.toggle('on',state.check);cb.textContent=state.check?'🛠 Перевірка: увімк.':'🛠 Перевірка';
 }
 
@@ -241,7 +245,7 @@ function detail(x){
   const app=appLink(x);
   const T=TYPES[x.type],S=STATUS[x.st],how=x.howto||T.how;let host='';try{host=new URL(x.url).hostname.replace(/^www\./,'')}catch(e){}
   openOv(`<div class="thumb" style="${thumbStyle(x)}">${x.yt?'':T.icon}</div><div class="in">
-    <div class="meta" style="margin:0 0 6px">№ ${x.n} · ${esc(x.subject)} · ${T.icon} ${TNAME[x.type]} · <span class="${S.cls}">${S.label}${x.checked?' ('+esc(x.checked)+')':''}</span></div>
+    <div class="meta" style="margin:0 0 6px">№ ${x.n} · ${esc(x.subject)} · ${T.icon} ${TNAME[x.type]} · <span class="${S.cls}">${S.label}${/\d/.test(x.checked||'')?' ('+esc(x.checked)+')':''}</span></div>
     <h2>${esc(x.title)}</h2>${x.desc?`<p>${esc(x.desc)}</p>`:''}
     ${how?`<div class="how"><b>🥽 Як увійти у VR</b>${esc(how)}</div>`:''}
     <div class="domain">${esc(host)}</div>
