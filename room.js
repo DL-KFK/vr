@@ -230,6 +230,9 @@ let pendingNav = null;
 function go(x, url) {
   H.remember(x.n);
   url = url || x.url;
+  // Наша власна сторінка, що вміє приймати VR (pano.html): якщо браузер підтримує перехід між VR-сторінками,
+  // переходимо, не виходячи з VR. Інакше — спершу завершуємо сесію.
+  if (session && /^pano\.html/.test(url) && navigator.xr && 'onsessiongranted' in navigator.xr) { location.href = url; return; }
   if (session) { pendingNav = url; session.end(); }
   else { cleanup(); location.href = url; }
 }

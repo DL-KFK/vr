@@ -226,6 +226,8 @@ if(navigator.xr&&navigator.xr.isSessionSupported){
   [['immersive-vr','vrBtn'],['immersive-ar','arBtn']].forEach(([m,id])=>navigator.xr.isSessionSupported(m)
     .then(ok=>{if(ok){document.getElementById(id).hidden=false;loadRoom().catch(()=>{})}}).catch(()=>{}));
 }
+/* Повернення з VR-сторінки хабу (pano.html), якщо браузер передав VR далі, — одразу відкриваємо VR-режим лаунчера */
+if(navigator.xr&&'onsessiongranted' in navigator.xr) navigator.xr.addEventListener('sessiongranted',()=>enterRoom('immersive-vr'));
 if(/[?&]vrpreview/.test(location.search)){const b=document.getElementById('vrBtn');b.hidden=false;b.textContent='🥽 VR (перегляд на ПК)';b.dataset.mode='preview';loadRoom()}
 </script>
 </body>

@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VR-лабораторія · 360-фото</title>
+<meta name="theme-color" content="#0e1320">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235b8cff'/%3E%3Cpath d='M10 24h44v18a6 6 0 0 1-6 6H40l-5-7h-6l-5 7h-8a6 6 0 0 1-6-6z' fill='%23fff'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0e1320;--panel:#171f31;--panel2:#1f2940;--line:#2b3754;--text:#eef2fb;--muted:#9aa7c4;--accent:#5b8cff}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font:20px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column}
+.bar{flex:none;display:flex;align-items:center;gap:16px;padding:10px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.btn{min-height:60px;padding:0 24px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--text);font:inherit;font-weight:700;display:inline-flex;align-items:center;gap:10px;text-decoration:none;white-space:nowrap;cursor:pointer}
+.btn:hover,.btn:focus-visible{border-color:var(--accent);outline:none}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.ttl{flex:1;min-width:0}
+.ttl b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl small{color:var(--muted);font-size:.72rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ttl small a{color:var(--muted)}
+.stage{flex:1;position:relative;min-height:0;cursor:grab;touch-action:none}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--muted)}
+.msg div{max-width:760px}
+.msg .btn{margin-top:18px}
+@media (max-width:600px){html,body{font-size:17px}.bar{flex-wrap:wrap}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <a class="btn" id="back" href="./">← До лаунчера</a>
+  <div class="ttl"><b id="title">Завантаження…</b><small id="credit"></small></div>
+  <button class="btn primary" id="vr" type="button" hidden>🥽 Увійти у VR</button>
+</div>
+<div class="stage" id="stage"><div class="msg" id="msg"><div>Завантаження панорами…</div></div></div>
+
+<script src="data.js"></script>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const FONT = 'system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const n = parseInt(new URLSearchParams(location.search).get('n'));
+const stage = document.getElementById('stage'), msg = document.getElementById('msg'), vrBtn = document.getElementById('vr');
+function say(html){ msg.hidden = false; msg.innerHTML = '<div>' + html + '</div>'; }
+
+/* ---------- сцена ---------- */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.xr.enabled = true;
+renderer.xr.setReferenceSpaceType('local');
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#0b1020');
+const camera = new THREE.PerspectiveCamera(75, 1, 0.05, 200);
+const sphereGeo = new THREE.SphereGeometry(50, 96, 48); sphereGeo.scale(-1, 1, 1);   // грані всередину
+const sphere = new THREE.Mesh(sphereGeo, new THREE.MeshBasicMaterial({ color: 0x222222 })); scene.add(sphere);
+function resize(){ const r = stage.getBoundingClientRect(); renderer.setSize(r.width, r.height, false); camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix(); }
+addEventListener('resize', resize); resize();
+
+/* огляд мишею / курком у звичайному вікні */
+let yaw = 0, pitch = 0, drag = null;
+function look(){ camera.rotation.set(pitch, yaw, 0, 'YXZ'); }
+stage.addEventListener('pointerdown', e => { drag = [e.clientX, e.clientY]; stage.setPointerCapture(e.pointerId); stage.style.cursor = 'grabbing'; });
+stage.addEventListener('pointermove', e => { if (!drag) return; const k = camera.fov / 75 * 0.004; yaw += (e.clientX - drag[0]) * k; pitch = Math.max(-1.5, Math.min(1.5, pitch + (e.clientY - drag[1]) * k)); drag = [e.clientX, e.clientY]; look(); });
+stage.addEventListener('pointerup', () => { drag = null; stage.style.cursor = ''; });
+stage.addEventListener('wheel', e => { e.preventDefault(); camera.fov = Math.max(30, Math.min(100, camera.fov + e.deltaY * 0.05)); camera.updateProjectionMatrix(); }, { passive: false });
+
+/* ---------- меню у VR: подивитися вниз ---------- */
+function panel(w, h, draw){ const c = document.createElement('canvas'); c.width = Math.round(w * 1000); c.height = Math.round(h * 1000);
+  draw(c.getContext('2d'), c.width, c.height); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true })); }
+function button(w, h, label, bg, action){ const m = panel(w, h, (x, W, H) => { x.beginPath(); x.roundRect(4, 4, W - 8, H - 8, H * .28); x.fillStyle = bg; x.fill();
+  x.lineWidth = 4; x.strokeStyle = '#3a4a70'; x.stroke(); x.fillStyle = '#fff'; x.font = `700 ${Math.round(H * .42)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, W / 2, H / 2 + 2); });
+  m.userData.action = action; return m; }
+const menu = new THREE.Group(); menu.visible = false; scene.add(menu);
+const bBack = button(0.5, 0.12, '← До лаунчера', '#5b8cff', () => toLauncher());
+const bExit = button(0.42, 0.12, '✕ Вийти з VR', '#2a1620', () => session && session.end());
+bBack.position.set(-0.27, 0, 0); bExit.position.set(0.25, 0, 0); menu.add(bBack, bExit);
+const hint = panel(0.9, 0.09, (x, W, H) => { x.fillStyle = 'rgba(10,14,24,.75)'; x.beginPath(); x.roundRect(0, 0, W, H, H / 2); x.fill(); x.fillStyle = '#eef2fb'; x.font = `600 ${Math.round(H * .45)}px ${FONT}`; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('Меню — подивіться вниз', W / 2, H / 2); });
+hint.position.set(0, -0.2, -1.4); hint.visible = false; scene.add(hint);
+const targets = [bBack, bExit];
+
+const rays = [], tmp = new THREE.Matrix4(), rc = new THREE.Raycaster();
+for (let i = 0; i < 2; i++){
+  const ctl = renderer.xr.getController(i);
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]), new THREE.LineBasicMaterial({ color: 0x8fb0ff }));
+  line.scale.z = 2; ctl.add(line);
+  ctl.addEventListener('select', () => { const h = ctl.userData.hit; if (h) h.userData.action(); });
+  ctl.addEventListener('connected', e => { ctl.visible = e.data.targetRayMode !== 'gaze'; });
+  scene.add(ctl); rays.push({ ctl, line });
+}
+let hovered = null;
+renderer.setAnimationLoop(() => {
+  if (session){
+    let any = null;
+    for (const r of rays){ r.ctl.userData.hit = null; if (!r.ctl.visible) continue;
+      tmp.identity().extractRotation(r.ctl.matrixWorld); rc.ray.origin.setFromMatrixPosition(r.ctl.matrixWorld); rc.ray.direction.set(0, 0, -1).applyMatrix4(tmp);
+      const h = menu.visible ? rc.intersectObjects(targets, false)[0] : null;
+      if (h){ r.ctl.userData.hit = h.object; any = any || h.object; r.line.scale.z = h.distance; } else r.line.scale.z = 2; }
+    if (hovered !== any){ if (hovered) hovered.scale.setScalar(1); hovered = any; if (any) any.scale.setScalar(1.08); }
+  }
+  renderer.render(scene, camera);
+});
+
+/* ---------- VR-сесія і переходи ---------- */
+let session = null;
+const canNavInVR = !!(navigator.xr && 'onsessiongranted' in navigator.xr);
+async function enterVR(){
+  if (session) return;
+  try{
+    session = await navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] });
+    await renderer.xr.setSession(session);
+    menu.position.set(0, -0.75, -0.75); menu.lookAt(0, 0, 0); menu.visible = true;
+    hint.visible = true; setTimeout(() => { hint.visible = false; }, 5000);
+    session.addEventListener('end', () => { session = null; menu.visible = false; hint.visible = false; resize(); });
+  }catch(e){ session = null; }
+}
+function toLauncher(){
+  const url = './';
+  if (session && canNavInVR){ location.href = url; return; }      // браузер лишає VR і передає його лаунчеру
+  if (session){ session.addEventListener('end', () => setTimeout(() => { location.href = url; }, 600)); session.end(); return; }
+  location.href = url;
+}
+document.getElementById('back').addEventListener('click', e => { e.preventDefault(); toLauncher(); });
+if (navigator.xr){
+  navigator.xr.isSessionSupported('immersive-vr').then(ok => { vrBtn.hidden = !ok; }).catch(() => {});
+  navigator.xr.addEventListener('sessiongranted', () => enterVR());   // прийшли сюди з VR лаунчера — одразу у VR
+}
+vrBtn.addEventListener('click', enterVR);
+
+/* ---------- панорама ---------- */
+async function resolveImage(x){
+  const p = panoSrc(x); if (!p) return null;
+  if (p.kind === 'commons'){
+    const w = Math.min(renderer.capabilities.maxTextureSize, 6144);
+    const api = 'https://commons.wikimedia.org/w/api.php?action=query&prop=imageinfo&iiprop=url%7Cextmetadata&iiextmetadatafilter=Artist%7CLicenseShortName&format=json&origin=*&iiurlwidth=' + w + '&titles=' + encodeURIComponent('File:' + p.file);
+    const d = await (await fetch(api)).json();
+    const ii = Object.values(d.query.pages)[0].imageinfo[0], md = ii.extmetadata || {};
+    const artist = (md.Artist ? md.Artist.value : '').replace(/<[^>]+>/g, '').trim();
+    return { src: ii.thumburl || ii.url, credit: [artist, md.LicenseShortName && md.LicenseShortName.value, 'Wikimedia Commons'].filter(Boolean).join(' · '), page: ii.descriptionurl };
+  }
+  return { src: p.url, credit: '' };
+}
+function loadTexture(src){
+  return new Promise((res, rej) => { const img = new Image(); img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      const max = Math.min(renderer.capabilities.maxTextureSize, 8192);
+      let source = img;
+      if (img.width > max){ const c = document.createElement('canvas'); c.width = max; c.height = Math.round(img.height * max / img.width); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); source = c; }
+      const t = new THREE.Texture(source); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.needsUpdate = true; res({ t, ratio: img.width / img.height });
+    };
+    img.onerror = rej; img.src = src; });
+}
+async function show(x){
+  if (!x){ document.getElementById('title').textContent = 'Матеріал не знайдено'; say('Матеріалу з номером ' + esc(n) + ' немає в списку.<br><a class="btn" href="./">← До лаунчера</a>'); return; }
+  document.title = x.title + ' · VR-лабораторія';
+  document.getElementById('title').textContent = '№ ' + x.n + ' · ' + x.title;
+  try{
+    const im = await resolveImage(x);
+    if (!im) throw new Error('not an image');
+    const { t, ratio } = await loadTexture(im.src);
+    sphere.material.dispose(); sphere.material = new THREE.MeshBasicMaterial({ map: t });
+    msg.hidden = true;
+    document.getElementById('credit').innerHTML = (im.credit ? esc(im.credit) + ' · ' : '') + 'перетягуйте, щоб роздивитися' + (Math.abs(ratio - 2) > 0.1 ? ' · ⚠ це не повна сферична панорама (співвідношення не 2:1)' : '');
+  }catch(e){
+    say('Не вдалося відкрити зображення. Найчастіше причина — сайт не дозволяє показувати свої файли в іншому переглядачі.<br>Покладіть файл на Wikimedia Commons або в теку <b>pano</b> репозиторію хабу і вкажіть у таблиці посилання на нього.<br><a class="btn" href="' + esc(x.url) + '">Відкрити оригінал</a>');
+  }
+}
+
+const c = LS.get('vr_cache', null);
+let item = c ? prep(c.list).find(i => i.n === n) : null;
+if (item) show(item);
+loadList().then(({ list }) => { const fresh = prep(list).find(i => i.n === n); if (!item || (fresh && fresh.url !== item.url)) show(fresh); });
+</script>
+</body>
+</html>

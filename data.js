@@ -10,9 +10,11 @@ const TYPES = {
   'тур':       {icon:'🧭', color:'#1f8a70', how:'Шукайте на сторінці кнопку «VR» або значок окулярів. Переміщення — наведіть контролер на стрілку чи точку й натисніть курок.'},
   'webxr':     {icon:'🥽', color:'#c2410c', how:'Натисніть на сторінці кнопку «Enter VR» / «VR» і дозвольте доступ у вікні браузера. Вихід — кнопка Meta на контролері.'},
   '3d-модель': {icon:'🧊', color:'#0e7490', how:'Відкрийте модель і натисніть значок окулярів (VR) унизу вікна перегляду.'},
+  'фото 360':  {icon:'📷', color:'#0f766e', how:'Відкривається в переглядачі хабу: натисніть «🥽 Увійти у VR». У VR подивіться вниз — там кнопки «До лаунчера» і «Вийти з VR».'},
+  'панорама':  {icon:'🖼', color:'#8a6d1f', how:'VR-режиму в цієї панорами немає (Google Street View його не дає). Роздивляйтеся у великому вікні, перетягуючи курком; кнопка «⛶ На весь екран» розгортає панораму на всю панель браузера.'},
   'інше':      {icon:'🌐', color:'#475569', how:''}
 };
-const TNAME={'відео 360':'Відео 360°','тур':'Панорамний тур','webxr':'WebXR','3d-модель':'3D-модель','інше':'Інше'};
+const TNAME={'відео 360':'Відео 360°','тур':'Панорамний тур','webxr':'WebXR','3d-модель':'3D-модель','фото 360':'Фото 360°','панорама':'Панорама (без VR)','інше':'Інше'};
 const STATUS = {
   ok:   {cls:'s-ok',   label:'✓ працює'},
   part: {cls:'s-part', label:'◐ частково'},
@@ -44,6 +46,8 @@ function fromCSV(t){
 }
 function normType(t){t=(t||'').toLowerCase().trim();
   if(/відео|video|360/.test(t)&&!/тур/.test(t))return 'відео 360';
+  if(/без\s*vr|street|вулиц|2d/.test(t))return 'панорама';
+  if(/фото|photo|сфер|equirect/.test(t))return 'фото 360';
   if(/тур|панорам|tour/.test(t))return 'тур';
   if(/webxr|xr|гра|симуля/.test(t))return 'webxr';
   if(/3d|модел/.test(t))return '3d-модель';
@@ -62,7 +66,7 @@ function prep(list){
   return list.filter(x=>x.url&&x.title).map(x=>{
     let n=parseInt(x.n); if(!n){do{auto++}while(used.has(auto)); n=auto; used.add(n)}
     const yt=ytId(x.url);
-    return {...x,n,type:normType(x.type||(yt?'відео 360':'')),st:normStatus(x.status,x.checked),yt,
+    return {...x,n,type:(embedSrc(x)||/museum\.mincult\.gov\.ua\/virtual-tours/.test(x.url||''))?'панорама':panoSrc(x)?'фото 360':normType(x.type||(yt?'відео 360':'')),st:normStatus(x.status,x.checked),yt,
       subject:(x.subject||'Різне').trim(),sets:(x.set||'').split(/[;|]/).map(s=>s.trim()).filter(Boolean),
       url: yt && /shorts|embed|live/.test(x.url) ? 'https://www.youtube.com/watch?v='+yt : x.url};
   }).sort((a,b)=>a.n-b.n);
@@ -104,4 +108,12 @@ function sketchfabUid(u){const m=String(u||'').match(/sketchfab\.com\/(?:3d-mode
 function embedSrc(x){let e=(x.embed||'').trim();const m=e.match(/src=["']([^"']+)["']/);if(m)e=m[1];
   if(!e&&/^https:\/\/www\.google\.com\/maps\/embed/.test(x.url||''))e=x.url;
   return /^https:\/\/www\.google\.com\/maps\/embed/.test(e)?e.replace(/&amp;/g,'&'):''}
-function wrapLink(x){return sketchfabUid(x.url)||/skfb\.ly\//.test(x.url)||embedSrc(x)?'view.html?n='+x.n:''}
+/* Сферичні 360-фото (рівнокутна проєкція 2:1): посилання на файл зображення або сторінку файлу на Wikimedia Commons.
+   Показуємо у власному WebXR-переглядачі pano.html. Сайт із файлом має дозволяти показ в іншому переглядачі (CORS):
+   Wikimedia Commons і файли в теці pano цього репозиторію — так. */
+function panoSrc(x){const u=String(x.url||'');
+  let m=u.match(/commons\.wikimedia\.org\/wiki\/(?:File|Файл):([^?#]+)/i);if(m)return{kind:'commons',file:decodeURIComponent(m[1]).replace(/_/g,' ')};
+  m=u.match(/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/i);if(m)return{kind:'commons',file:decodeURIComponent(m[1]).replace(/_/g,' ')};
+  if(/\.(jpe?g|png|webp)(\?|#|$)/i.test(u))return{kind:'img',url:u};
+  return null}
+function wrapLink(x){if(panoSrc(x))return 'pano.html?n='+x.n;return sketchfabUid(x.url)||/skfb\.ly\//.test(x.url)||embedSrc(x)?'view.html?n='+x.n:''}
