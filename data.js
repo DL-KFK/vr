@@ -12,9 +12,10 @@ const TYPES = {
   '3d-модель': {icon:'🧊', color:'#0e7490', how:'Відкрийте модель і натисніть значок окулярів (VR) унизу вікна перегляду.'},
   'фото 360':  {icon:'📷', color:'#0f766e', how:'Відкривається в переглядачі хабу: натисніть «🥽 Увійти у VR». У VR подивіться вниз — там кнопки «До лаунчера» і «Вийти з VR».'},
   'панорама':  {icon:'🖼', color:'#8a6d1f', how:'VR-режиму в цієї панорами немає (Google Street View його не дає). Роздивляйтеся у великому вікні, перетягуючи курком; кнопка «⛶ На весь екран» розгортає панораму на всю панель браузера.'},
+  'ar':        {icon:'📦', color:'#9333ea', how:'Модель з AR-бібліотеки коледжу. Натисніть «View in your space» — модель з\'явиться у вашій кімнаті (змішана реальність). Поставити — курком на підлогу чи стіл; повертати й переміщувати — затиснувши курок. Вихід — кнопка Meta, після цього ви повернетеся на сторінку з кнопкою «До лаунчера».'},
   'інше':      {icon:'🌐', color:'#475569', how:''}
 };
-const TNAME={'відео 360':'Відео 360°','тур':'Панорамний тур','webxr':'WebXR','3d-модель':'3D-модель','фото 360':'Фото 360°','панорама':'Панорама (без VR)','інше':'Інше'};
+const TNAME={'відео 360':'Відео 360°','тур':'Панорамний тур','webxr':'WebXR','3d-модель':'3D-модель','фото 360':'Фото 360°','панорама':'Панорама (без VR)','ar':'AR-модель','інше':'Інше'};
 const STATUS = {
   ok:   {cls:'s-ok',   label:'✓ працює'},
   part: {cls:'s-part', label:'◐ частково'},
@@ -46,6 +47,7 @@ function fromCSV(t){
 }
 function normType(t){t=(t||'').toLowerCase().trim();
   if(/відео|video|360/.test(t)&&!/тур/.test(t))return 'відео 360';
+  if(/(^|[^a-z])ar([^a-z]|$)|доповнен/.test(t))return 'ar';
   if(/без\s*vr|street|вулиц|2d/.test(t))return 'панорама';
   if(/фото|photo|сфер|equirect/.test(t))return 'фото 360';
   if(/тур|панорам|tour/.test(t))return 'тур';
@@ -66,7 +68,7 @@ function prep(list){
   return list.filter(x=>x.url&&x.title).map(x=>{
     let n=parseInt(x.n); if(!n){do{auto++}while(used.has(auto)); n=auto; used.add(n)}
     const yt=ytId(x.url);
-    return {...x,n,type:(embedSrc(x)||/museum\.mincult\.gov\.ua\/virtual-tours/.test(x.url||''))?'панорама':panoSrc(x)?'фото 360':normType(x.type||(yt?'відео 360':'')),st:normStatus(x.status,x.checked),yt,
+    return {...x,n,type:kfkAR(x)?'ar':(embedSrc(x)||/museum\.mincult\.gov\.ua\/virtual-tours/.test(x.url||''))?'панорама':panoSrc(x)?'фото 360':normType(x.type||(yt?'відео 360':'')),st:normStatus(x.status,x.checked),yt,
       subject:(x.subject||'Різне').trim(),sets:(x.set||'').split(/[;|]/).map(s=>s.trim()).filter(Boolean),
       url: yt && /shorts|embed|live/.test(x.url) ? 'https://www.youtube.com/watch?v='+yt : x.url};
   }).sort((a,b)=>a.n-b.n);
@@ -116,4 +118,6 @@ function panoSrc(x){const u=String(x.url||'');
   m=u.match(/upload\.wikimedia\.org\/wikipedia\/commons\/(?:thumb\/)?[0-9a-f]\/[0-9a-f]{2}\/([^/?#]+)/i);if(m)return{kind:'commons',file:decodeURIComponent(m[1]).replace(/_/g,' ')};
   if(/\.(jpe?g|png|webp)(\?|#|$)/i.test(u))return{kind:'img',url:u};
   return null}
-function wrapLink(x){if(panoSrc(x))return 'pano.html?n='+x.n;return sketchfabUid(x.url)||/skfb\.ly\//.test(x.url)||embedSrc(x)?'view.html?n='+x.n:''}
+/* AR-бібліотека коледжу (kfk.sumdu.edu.ua/ar): сторінки <model-viewer> з режимом WebXR AR — показуємо в обгортці. */
+function kfkAR(x){return /kfk\.sumdu\.edu\.ua\/ar\//.test(x.url||'')}
+function wrapLink(x){if(panoSrc(x))return 'pano.html?n='+x.n;return kfkAR(x)||sketchfabUid(x.url)||/skfb\.ly\//.test(x.url)||embedSrc(x)?'view.html?n='+x.n:''}

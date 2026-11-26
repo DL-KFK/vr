@@ -59,6 +59,11 @@ function show(x){
     stage.innerHTML='<iframe src="'+src+'" title="'+esc(x.title)+'" allow="autoplay; fullscreen; xr-spatial-tracking" xr-spatial-tracking allowfullscreen></iframe>';
     fsBtn.hidden=false; return;
   }
+  if(kfkAR(x)){
+    document.getElementById('hint').textContent='Натисніть «View in your space», щоб поставити модель у свою кімнату. Після виходу з AR ви повернетеся на цю сторінку.';
+    stage.innerHTML='<iframe src="'+esc(x.url)+'" title="'+esc(x.title)+'" allow="xr-spatial-tracking; fullscreen; camera; accelerometer; gyroscope" allowfullscreen></iframe>';
+    fsBtn.hidden=false; return;
+  }
   const emb=embedSrc(x);
   if(emb){
     document.getElementById('hint').textContent='Панорама Google: роздивляйтеся, перетягуючи курком. VR-режиму Google не дає — розгорніть на весь екран кнопкою праворуч.';
